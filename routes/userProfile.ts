@@ -21,6 +21,39 @@ function favicon () {
   return utils.extractFilename(config.get('application.favicon'))
 }
 
+function isSafeCode (code: string): boolean {
+  if (/[.\[\]]/.test(code)) {
+    return false
+  }
+  const blockedKeywords = [
+    /\bthis\b/i,
+    /\bprocess\b/i,
+    /\bglobals?\b/i,
+    /\bglobalThis\b/i,
+    /\brequire\b/i,
+    /\bmodules?\b/i,
+    /\bexports?\b/i,
+    /\bFunction\b/i,
+    /\beval\b/i,
+    /\bsetTimeout\b/i,
+    /\bsetInterval\b/i,
+    /\bsetImmediate\b/i,
+    /\bconstructors?\b/i,
+    /\bprototypes?\b/i,
+    /\b__proto__\b/i,
+    /\bchild_process\b/i,
+    /\bspawn\b/i,
+    /\bexec\b/i,
+    /\bimport\b/i
+  ]
+  for (const regex of blockedKeywords) {
+    if (regex.test(code)) {
+      return false
+    }
+  }
+  return true
+}
+
 export function getUserProfile () {
   return async (req: Request, res: Response, next: NextFunction) => {
     let template: string
@@ -55,8 +88,8 @@ export function getUserProfile () {
       req.app.locals.abused_ssti_bug = true
       const code = username?.substring(2, username.length - 1)
       try {
-        if (!code) {
-          throw new Error('Username is null')
+        if (!code || !isSafeCode(code)) {
+          throw new Error('Blocked illegal code execution')
         }
         username = eval(code) // eslint-disable-line no-eval
       } catch (err) {
